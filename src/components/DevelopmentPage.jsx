@@ -15,6 +15,9 @@ import {
 } from 'react-icons/hi2';
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
+import { Capacitor } from '@capacitor/core';
+import { Filesystem, Directory } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
 import BottomNav from './BottomNav';
 import LoadingSpinner from './LoadingSpinner';
 import { api } from '../services/api';
@@ -724,15 +727,20 @@ export default function DevelopmentPage() {
       const timestamp = new Date().toISOString().slice(0, 10);
       const fileName = `Vikas-Karya-${safeCategoryName}-${timestamp}.pdf`;
 
-      const isNative = Boolean(window?.Capacitor?.isNativePlatform?.());
-      if (isNative && typeof navigator !== 'undefined' && navigator.share && navigator.canShare) {
-        const pdfBlob = pdf.output('blob');
-        const pdfFile = new File([pdfBlob], fileName, { type: 'application/pdf' });
-        if (navigator.canShare({ files: [pdfFile] })) {
-          await navigator.share({ files: [pdfFile], title: fileName });
-          toast.success(language === 'hi' ? 'PDF तैयार है!' : 'PDF ready!');
-          return;
-        }
+      if (Capacitor.isNativePlatform()) {
+        const base64Data = pdf.output('datauristring').split(',')[1];
+        const savedFile = await Filesystem.writeFile({
+          path: fileName,
+          data: base64Data,
+          directory: Directory.Cache,
+        });
+        await Share.share({
+          title: fileName,
+          url: savedFile.uri,
+          dialogTitle: language === 'hi' ? 'PDF सेव या शेयर करें' : 'Save or Share PDF',
+        });
+        toast.success(language === 'hi' ? 'PDF तैयार है!' : 'PDF ready!');
+        return;
       }
 
       pdf.save(fileName);
