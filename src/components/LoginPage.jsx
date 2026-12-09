@@ -77,15 +77,24 @@ export default function LoginPage() {
       triggerToast('Please enter a valid 10-digit number');
       return;
     }
+    setIsLoading(true);
 
-    const staticOtp = '123456';
-    setGeneratedOtp(staticOtp);
-    setIsOtpSent(true);
-    setTimer(30);
-    setCanResend(false);
-    setOtp(['', '', '', '', '', '']);
-    triggerToast(`Your OTP is: ${staticOtp}`);
-    setTimeout(() => otpInputRefs[0]?.current?.focus(), 200);
+    try {
+      const res = await api.sendOtp(mobileNumber);
+      setIsLoading(false);
+      setIsOtpSent(true);
+      setTimer(30);
+      setCanResend(false);
+      setOtp(['', '', '', '', '', '']);
+      
+      const devOtpMsg = res?.devOtp ? ` (OTP: ${res.devOtp})` : '';
+      triggerToast((res?.message || `OTP sent to +91 ${mobileNumber}`) + devOtpMsg);
+      setTimeout(() => otpInputRefs[0]?.current?.focus(), 200);
+    } catch (err) {
+      console.error('API send-otp error:', err);
+      setIsLoading(false);
+      triggerToast(err.message || 'Failed to send OTP. Please try again.');
+    }
   };
 
   const handleOtpChange = (index, value) => {
@@ -113,14 +122,10 @@ export default function LoginPage() {
       triggerToast('Please enter 6-digit OTP');
       return;
     }
-    if (generatedOtp && enteredCode !== generatedOtp) {
-      triggerToast('Invalid OTP. Please try again.');
-      return;
-    }
     setIsLoading(true);
 
     try {
-      const data = await api.verifyOtp(mobileNumber, '123456');
+      const data = await api.verifyOtp(mobileNumber, enteredCode);
       setIsLoading(false);
 
       if (data?.token) {

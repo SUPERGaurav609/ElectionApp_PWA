@@ -163,14 +163,21 @@ export default function CompleteProfileModal({ isOpen, onClose, onComplete, isMa
       toast.error('कृपया 10 अंकों का मोबाइल नंबर दर्ज करें');
       return;
     }
-    const staticOtp = '123456';
-    setGeneratedOtp(staticOtp);
-    setOtpSent(true);
-    setOtpTimer(30);
-    setOtpCanResend(false);
-    setOtpDigits(['', '', '', '', '', '']);
-    toast.success(`आपका OTP है: ${staticOtp}`);
-    setTimeout(() => otpRefs[0]?.current?.focus(), 200);
+    setOtpLoading(true);
+    try {
+      const res = await api.sendOtp(otpMobile);
+      setOtpSent(true);
+      setOtpTimer(30);
+      setOtpCanResend(false);
+      setOtpDigits(['', '', '', '', '', '']);
+      const devMsg = res?.devOtp ? ` (OTP: ${res.devOtp})` : '';
+      toast.success((res?.message || `OTP sent to +91 ${otpMobile}`) + devMsg);
+      setTimeout(() => otpRefs[0]?.current?.focus(), 200);
+    } catch (err) {
+      toast.error(err?.message || 'OTP भेजने में विफल');
+    } finally {
+      setOtpLoading(false);
+    }
   };
 
   const handleVerifyOtp = async () => {
@@ -179,13 +186,9 @@ export default function CompleteProfileModal({ isOpen, onClose, onComplete, isMa
       toast.error('कृपया 6 अंकों का OTP दर्ज करें');
       return;
     }
-    if (generatedOtp && code !== generatedOtp) {
-      toast.error('गलत OTP! कृपया पुनः प्रयास करें');
-      return;
-    }
     setOtpLoading(true);
     try {
-      const data = await api.verifyOtp(otpMobile, '123456');
+      const data = await api.verifyOtp(otpMobile, code);
       if (data?.token) {
         api.setToken(data.token);
         storage.setToken(data.token);
